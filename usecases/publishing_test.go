@@ -697,3 +697,37 @@ func TestAVectorIsThresholdedByHowFarItMoved(t *testing.T) {
 		t.Error("a vector in another unit was taken as unchanged")
 	}
 }
+
+// A binary input streams its edges. Before, a SignalB was not comparable, so a
+// light beam polled twenty times a second sent every sample to every
+// subscriber while nothing moved.
+func TestABinarySignalIsBroadcastOnlyWhenItFlips(t *testing.T) {
+	signal := func(v bool) *forms.SignalB_v1a {
+		s := &forms.SignalB_v1a{Value: v}
+		s.NewForm()
+		return s
+	}
+	publisher := NewPublisher(temperature(0))
+	sub, done := publisher.addSubscriber(terms{})
+	defer done()
+
+	publisher.Sample(signal(false))
+	<-sub.events // the first is always sent
+	for range 5 {
+		publisher.Sample(signal(false))
+	}
+	select {
+	case <-sub.events:
+		t.Fatal("an unchanged binary signal was broadcast")
+	default:
+	}
+	publisher.Sample(signal(true))
+	select {
+	case got := <-sub.events:
+		if !got.(*forms.SignalB_v1a).Value {
+			t.Errorf("broadcast %+v", got)
+		}
+	default:
+		t.Fatal("a flip was not broadcast")
+	}
+}

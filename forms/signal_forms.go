@@ -73,6 +73,25 @@ func init() {
 	FormTypeMap["SignalB_v1.0"] = reflect.TypeOf(SignalB_v1a{})
 }
 
+// DistanceFrom says whether a binary signal has flipped since an earlier one:
+// 1 if it has, 0 if not. A publisher then streams a binary input's edges
+// rather than every sample, as it streams a measured value's changes rather
+// than its readings. Without it a light beam polled twenty times a second sent
+// every subscriber twenty events a second while nothing happened, because a
+// form the publisher cannot compare is a change on every sample.
+//
+// Not comparable with anything but another binary signal.
+func (sig *SignalB_v1a) DistanceFrom(earlier Form) (float64, bool) {
+	prev, ok := earlier.(*SignalB_v1a)
+	if !ok {
+		return 0, false
+	}
+	if prev.Value != sig.Value {
+		return 1, true
+	}
+	return 0, true
+}
+
 // UnitBearer is a form carrying a single value whose unit travels with it.
 //
 // Unit normalization in the consumption path works through this interface rather
